@@ -1,0 +1,614 @@
+{
+  "55": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux-2-klein-9b-fp8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "56": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+      "type": "flux2",
+      "device": "default"
+    }
+  },
+  "57": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "127": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "55",
+        0
+      ],
+      "lora_name": "bfs_head_v1_flux-klein_9b_step3750_rank64.safetensors",
+      "strength_model": 1
+    }
+  },
+  "72": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "reference.png"
+    }
+  },
+  "482": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "person.png"
+    }
+  },
+  "123": {
+    "class_type": "ImageResizeKJv2",
+    "inputs": {
+      "image": [
+        "72",
+        0
+      ],
+      "width": 1024,
+      "height": 2048,
+      "upscale_method": "lanczos",
+      "keep_proportion": "resize",
+      "pad_color": "0, 0, 0",
+      "crop_position": "center",
+      "divisible_by": 16,
+      "device": "cpu"
+    }
+  },
+  "140": {
+    "class_type": "ImageResizeKJv2",
+    "inputs": {
+      "image": [
+        "482",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "upscale_method": "lanczos",
+      "keep_proportion": "resize",
+      "pad_color": "0, 0, 0",
+      "crop_position": "center",
+      "divisible_by": 16,
+      "device": "cpu"
+    }
+  },
+  "121": {
+    "class_type": "GetImageSize",
+    "inputs": {
+      "image": [
+        "123",
+        0
+      ]
+    }
+  },
+  "73": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "123",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    }
+  },
+  "117": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "140",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    }
+  },
+  "146": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "56",
+        0
+      ],
+      "text": "Use the background and camera angle of Image 1 with the fully clothed person from Image 2."
+    }
+  },
+  "147": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "146",
+        0
+      ]
+    }
+  },
+  "148": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "146",
+        0
+      ],
+      "latent": [
+        "73",
+        0
+      ]
+    }
+  },
+  "149": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "148",
+        0
+      ],
+      "latent": [
+        "117",
+        0
+      ]
+    }
+  },
+  "150": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "147",
+        0
+      ],
+      "latent": [
+        "73",
+        0
+      ]
+    }
+  },
+  "151": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "150",
+        0
+      ],
+      "latent": [
+        "117",
+        0
+      ]
+    }
+  },
+  "152": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 869624426434168
+    }
+  },
+  "153": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "154": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+      "steps": 4,
+      "width": [
+        "121",
+        0
+      ],
+      "height": [
+        "121",
+        1
+      ]
+    }
+  },
+  "155": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": [
+        "121",
+        0
+      ],
+      "height": [
+        "121",
+        1
+      ],
+      "batch_size": 1
+    }
+  },
+  "156": {
+    "class_type": "CFGGuider",
+    "inputs": {
+      "model": [
+        "127",
+        0
+      ],
+      "positive": [
+        "149",
+        0
+      ],
+      "negative": [
+        "151",
+        0
+      ],
+      "cfg": 1
+    }
+  },
+  "157": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "152",
+        0
+      ],
+      "guider": [
+        "156",
+        0
+      ],
+      "sampler": [
+        "153",
+        0
+      ],
+      "sigmas": [
+        "154",
+        0
+      ],
+      "latent_image": [
+        "155",
+        0
+      ]
+    }
+  },
+  "54": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "157",
+        0
+      ],
+      "vae": [
+        "57",
+        0
+      ]
+    }
+  },
+  "416": {
+    "class_type": "UpscaleModelLoader",
+    "inputs": {
+      "model_name": "2xLexicaRRDBNet_Sharp.pth"
+    }
+  },
+  "417": {
+    "class_type": "ImageUpscaleWithModel",
+    "inputs": {
+      "upscale_model": [
+        "416",
+        0
+      ],
+      "image": [
+        "54",
+        0
+      ]
+    }
+  },
+  "456": {
+    "class_type": "UltralyticsDetectorProvider",
+    "inputs": {
+      "model_name": "bbox/face_yolov8m.pt"
+    }
+  },
+  "455": {
+    "class_type": "BboxDetectorCombined_v2",
+    "inputs": {
+      "bbox_detector": [
+        "456",
+        0
+      ],
+      "image": [
+        "482",
+        0
+      ],
+      "threshold": 0.5,
+      "dilation": -10
+    }
+  },
+  "458": {
+    "class_type": "Bounded Image Crop with Mask",
+    "inputs": {
+      "image": [
+        "482",
+        0
+      ],
+      "mask": [
+        "455",
+        0
+      ],
+      "padding_left": 120,
+      "padding_right": 120,
+      "padding_top": 120,
+      "padding_bottom": 120,
+      "return_list": false
+    }
+  },
+  "459": {
+    "class_type": "NaturalFaceRestore",
+    "inputs": {
+      "generated_image": [
+        "417",
+        0
+      ],
+      "original_face": [
+        "458",
+        0
+      ],
+      "original_image": [
+        "482",
+        0
+      ],
+      "source_mask": [
+        "455",
+        0
+      ],
+      "blend_strength": 1,
+      "feather_px": 64
+    }
+  },
+  "460": {
+    "class_type": "ImageBlend",
+    "inputs": {
+      "image1": [
+        "459",
+        0
+      ],
+      "image2": [
+        "417",
+        0
+      ],
+      "blend_factor": 1,
+      "blend_mode": "difference"
+    }
+  },
+  "461": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "460",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "462": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "460",
+        0
+      ],
+      "channel": "green"
+    }
+  },
+  "463": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "460",
+        0
+      ],
+      "channel": "blue"
+    }
+  },
+  "464": {
+    "class_type": "MaskComposite",
+    "inputs": {
+      "destination": [
+        "461",
+        0
+      ],
+      "source": [
+        "462",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "operation": "add"
+    }
+  },
+  "465": {
+    "class_type": "MaskComposite",
+    "inputs": {
+      "destination": [
+        "464",
+        0
+      ],
+      "source": [
+        "463",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "operation": "add"
+    }
+  },
+  "466": {
+    "class_type": "ThresholdMask",
+    "inputs": {
+      "mask": [
+        "465",
+        0
+      ],
+      "value": 0.003
+    }
+  },
+  "476": {
+    "class_type": "GrowMask",
+    "inputs": {
+      "mask": [
+        "466",
+        0
+      ],
+      "expand": 32,
+      "tapered_corners": true
+    }
+  },
+  "477": {
+    "class_type": "GrowMask",
+    "inputs": {
+      "mask": [
+        "476",
+        0
+      ],
+      "expand": -32,
+      "tapered_corners": true
+    }
+  },
+  "478": {
+    "class_type": "Bounded Image Crop with Mask",
+    "inputs": {
+      "image": [
+        "417",
+        0
+      ],
+      "mask": [
+        "477",
+        0
+      ],
+      "padding_left": 0,
+      "padding_right": 0,
+      "padding_top": 0,
+      "padding_bottom": 0,
+      "return_list": false
+    }
+  },
+  "479": {
+    "class_type": "Bounded Image Crop with Mask",
+    "inputs": {
+      "image": [
+        "459",
+        0
+      ],
+      "mask": [
+        "477",
+        0
+      ],
+      "padding_left": 0,
+      "padding_right": 0,
+      "padding_top": 0,
+      "padding_bottom": 0,
+      "return_list": false
+    }
+  },
+  "480": {
+    "class_type": "ColorMatch",
+    "inputs": {
+      "image_ref": [
+        "478",
+        0
+      ],
+      "image_target": [
+        "479",
+        0
+      ],
+      "method": "mkl",
+      "strength": 1,
+      "multithread": true
+    }
+  },
+  "481": {
+    "class_type": "Bounded Image Blend",
+    "inputs": {
+      "target": [
+        "459",
+        0
+      ],
+      "target_bounds": [
+        "478",
+        1
+      ],
+      "source": [
+        "480",
+        0
+      ],
+      "blend_factor": 1,
+      "feathering": 0
+    }
+  },
+  "471": {
+    "class_type": "MaskToImage",
+    "inputs": {
+      "mask": [
+        "477",
+        0
+      ]
+    }
+  },
+  "472": {
+    "class_type": "ImageBlur",
+    "inputs": {
+      "image": [
+        "471",
+        0
+      ],
+      "blur_radius": 31,
+      "sigma": 10
+    }
+  },
+  "473": {
+    "class_type": "ImageBlur",
+    "inputs": {
+      "image": [
+        "472",
+        0
+      ],
+      "blur_radius": 31,
+      "sigma": 10
+    }
+  },
+  "474": {
+    "class_type": "ImageToMask",
+    "inputs": {
+      "image": [
+        "473",
+        0
+      ],
+      "channel": "red"
+    }
+  },
+  "475": {
+    "class_type": "ImageCompositeMasked",
+    "inputs": {
+      "destination": [
+        "417",
+        0
+      ],
+      "source": [
+        "481",
+        0
+      ],
+      "mask": [
+        "474",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "resize_source": false
+    }
+  },
+  "414": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "475",
+        0
+      ],
+      "filename_prefix": "Flux2TrocaDeCorpo"
+    }
+  }
+}
