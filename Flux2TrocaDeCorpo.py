@@ -86,8 +86,53 @@ def load_workflow():
     with open(WORKFLOW_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
+import re
+from pathlib import Path
+DEFAULT_DIFFUSION_MODEL = "flux-2-klein-9b-fp8.safetensors"
+
+def normalize_comfy_dir(comfy_dir):
+    root = Path(str(comfy_dir).strip().strip('"')).expanduser()
+    if not (root / "main.py").is_file() and (root / "ComfyUI" / "main.py").is_file():
+        root = root / "ComfyUI"
+    return root.resolve()
+
+def klein_variant(name):
+    import re
+    name = Path(name).name.lower()
+    if "klein" not in name:
+        return None
+    match = re.search(r"(?<![0-9])(4|9)b(?![a-z0-9])", name)
+    return match.group(1) if match else None
+
+def available_klein_models(comfy_dir):
+    root = normalize_comfy_dir(comfy_dir) / "models"
+    found = set()
+    for sub in ("diffusion_models", "unet"):
+        folder = root / sub
+        if folder.is_dir():
+            for file in folder.rglob("*"):
+                if file.is_file() and file.suffix.lower() in (".safetensors", ".ckpt", ".pt", ".pth") and klein_variant(file.name):
+                    found.add(file.relative_to(folder).as_posix())
+    return sorted(found, key=str.casefold)
+
+def klein_encoder(comfy_dir, model):
+    if klein_variant(model) != "4":
+        return "qwen_3_8b_fp8mixed.safetensors"
+    root = normalize_comfy_dir(comfy_dir) / "models"
+    names = ("qwen_3_4b.safetensors", "qwen3_4b_fp8_scaled.safetensors")
+    for name in names:
+        if any((root / folder / name).is_file() for folder in ("text_encoders", "clip")):
+            return name
+    raise ValueError("Modelo Klein 4B selecionado, mas o text encoder Qwen3 4B não foi encontrado.")
+
 def build_workflow(template, p, image_name, clothing_name):
     wf = copy.deepcopy(template)
+    model=p.get("diffusion_model",DEFAULT_DIFFUSION_MODEL)
+    wf["55"]["inputs"]["unet_name"]=model
+    wf["56"]["inputs"]["clip_name"]=klein_encoder(p.get("comfy_dir",DEFAULT_COMFY_DIR),model)
+    variant=klein_variant(model)
+    if p.get("use_lora") and klein_variant(p.get("lora_name","")) not in (None,variant):
+        raise ValueError("LoRA incompatível com a variante selecionada.")
     wf["72"]["inputs"]["image"] = clothing_name
     wf["482"]["inputs"]["image"] = image_name
     for k, mp, ratio in [("123",p["megapixels"],0.5),("140",p["clothing_mp"],1.0)]:
@@ -578,6 +623,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._apply_style()
         self.restore_generation()
+        self.diffusion_model.currentTextChanged.connect(self.on_klein_changed)
         self.refresh_clothing()
 
     def _build_ui(self):
@@ -830,8 +876,17 @@ class MainWindow(QMainWindow):
         self.stop_btn = QPushButton("Parar após a imagem atual")
         self.stop_btn.setEnabled(False)
         self.open_output_btn = QPushButton("Abrir pasta de saída")
+        self.diffusion_model=QComboBox()
+        self.diffusion_model.addItems(available_klein_models(self.comfy_dir))
+        wanted=self.app_config.get("generation",{}).get("diffusion_model",DEFAULT_DIFFUSION_MODEL)
+        self.diffusion_model.setCurrentText(wanted)
+        footer.addWidget(QLabel("Modelo FLUX:"))
+        footer.addWidget(self.diffusion_model)
         footer.addWidget(self.start_btn)
         footer.addWidget(self.stop_btn)
+        self.defaults_btn=QPushButton("Restaurar padrões")
+        self.defaults_btn.clicked.connect(self.restore_defaults)
+        footer.addWidget(self.defaults_btn)
         footer.addStretch(1)
         footer.addWidget(self.open_output_btn)
         root.addLayout(footer)
@@ -881,6 +936,34 @@ class MainWindow(QMainWindow):
             self.clothing_preview.setPixmap(pix)
         except Exception:
             self.clothing_preview.setText("Nenhuma referência válida")
+
+    def restore_defaults(self):
+        if getattr(self,"worker",None) and self.worker.isRunning(): return
+        if QMessageBox.question(self,"Restaurar padrões","Restaurar os parâmetros de geração? Fotos, pastas e prompt serão preservados.") != QMessageBox.StandardButton.Yes: return
+        self.mp.setValue(2)
+        self.clothing_mp.setValue(1)
+        self.steps.setValue(4)
+        self.cfg.setValue(1)
+        self.sampler.setCurrentText("euler")
+        self.seed.setText("105160417193334")
+        self.random_seed.setChecked(True)
+        self.use_upscale.setChecked(True)
+        self.paste_face.setChecked(True)
+        self.face_threshold.setValue(.5)
+        self.diffusion_model.setCurrentText(DEFAULT_DIFFUSION_MODEL)
+        self.use_lora.setChecked(False)
+        self.lora_strength.setValue(1)
+        self.face_dilation.setValue(-10)
+        self.face_feather.setValue(64)
+        self.mask_threshold.setValue(.003)
+        self.mask_grow.setValue(32)
+        self.color_strength.setValue(1)
+        self.face_blur.setValue(10)
+        self.persist_generation()
+
+    def on_klein_changed(self,model):
+        self.use_lora.setChecked(False)
+        self.persist_generation()
 
     def restore_generation(self):
         cfg = self.app_config.get("generation", {})
@@ -1031,6 +1114,7 @@ class MainWindow(QMainWindow):
         if not self.seed.text().strip().isdigit():
             raise ValueError("A seed precisa ser um número inteiro.")
         return {
+            "diffusion_model": self.diffusion_model.currentText(),
             "prompt": self.prompt.toPlainText().strip(),
             "clothing_path": self.clothing_path.text(),
             "clothing_mp": self.clothing_mp.value(),
